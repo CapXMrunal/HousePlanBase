@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PlanCraft — AI Floor Plan Generator</title>
+<meta name="description" content="Generate professional architectural floor plans from any polygon plot. Multi-floor, preference-driven, no CAD required."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{--ink:#0d1b2a;--ink2:#2b3e52;--ink3:#6b7f93;--paper:#f7f4ef;--paper2:#edeae4;--paper3:#e2ddd6;--blue:#1a3a8a;--blue2:#2550b8;--blue-lt:#dce6f8;--amber:#c8860a;--amber-lt:#fdf3dc;--green:#1a7a4a;--green-lt:#d8f0e5;--r:6px;--r2:12px;--r3:20px;--shadow:0 2px 12px rgba(13,27,42,.08),0 1px 3px rgba(13,27,42,.06);--shadow2:0 8px 40px rgba(13,27,42,.12),0 2px 8px rgba(13,27,42,.08);--shadow3:0 24px 80px rgba(13,27,42,.16);--serif:'DM Serif Display',Georgia,serif;--sans:'DM Sans',system-ui,sans-serif;--mono:'DM Mono','Fira Code',monospace;--nav-h:64px;--max:1200px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;font-size:16px}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.6;overflow-x:hidden}
+img,svg{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;border:none;background:none;font-family:inherit}
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;height:var(--nav-h);display:flex;align-items:center;padding:0 clamp(16px,4vw,48px);background:rgba(247,244,239,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--paper3);transition:box-shadow .3s}
+.nav.scrolled{box-shadow:var(--shadow)}
+.nav-brand{font-family:var(--serif);font-size:1.4rem;color:var(--blue);display:flex;align-items:center;gap:10px;margin-right:auto}
+.nav-brand svg{width:28px;height:28px}
+.nav-links{display:flex;gap:32px;align-items:center}
+.nav-links a{font-size:.9rem;font-weight:500;color:var(--ink2);transition:color .2s}
+.nav-links a:hover{color:var(--blue)}
+.nav-cta{margin-left:24px;padding:9px 20px;border-radius:var(--r);background:var(--blue);color:#fff;font-size:.875rem;font-weight:600;transition:background .2s,transform .1s}
+.nav-cta:hover{background:var(--blue2);transform:translateY(-1px)}
+.hero{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(32px,5vw,80px);padding:calc(var(--nav-h) + 60px) clamp(16px,5vw,80px) 80px;max-width:var(--max);margin:0 auto}
+.hero-tag{display:inline-flex;align-items:center;gap:8px;background:var(--blue-lt);color:var(--blue);padding:6px 14px;border-radius:999px;font-size:.8rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:20px}
+.hero-tag::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--blue);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+.hero h1{font-family:var(--serif);font-size:clamp(2.6rem,5vw,4rem);line-height:1.1;color:var(--ink);margin-bottom:24px}
+.hero h1 em{color:var(--blue);font-style:normal}
+.hero-sub{font-size:1.1rem;color:var(--ink2);line-height:1.7;max-width:480px;margin-bottom:36px}
+.hero-actions{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 26px;border-radius:var(--r);font-weight:600;font-size:.95rem;transition:all .2s}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{background:var(--blue2);transform:translateY(-2px);box-shadow:0 8px 24px rgba(26,58,138,.3)}
+.btn-secondary{background:var(--paper2);color:var(--ink);border:1px solid var(--paper3)}
+.btn-secondary:hover{background:var(--paper3);transform:translateY(-2px)}
+.hero-stats{display:flex;gap:32px;margin-top:40px;padding-top:32px;border-top:1px solid var(--paper3)}
+.hero-stat strong{font-size:1.6rem;font-family:var(--serif);color:var(--blue);display:block}
+.hero-stat span{font-size:.8rem;color:var(--ink3);font-weight:500}
+.hero-visual{position:relative;background:white;border-radius:var(--r3);box-shadow:var(--shadow3);overflow:hidden;border:1px solid var(--paper3)}
+.hero-vis-bar{height:40px;background:var(--ink);display:flex;align-items:center;padding:0 16px;gap:8px}
+.hero-vis-dot{width:12px;height:12px;border-radius:50%}
+.hero-vis-title{flex:1;text-align:center;font-size:.75rem;font-family:var(--mono);color:rgba(255,255,255,.5)}
+.hero-plan-wrap{padding:24px;overflow:hidden;max-height:520px;display:flex;align-items:center;justify-content:center;transition:opacity .3s}
+.hero-plan-wrap svg{width:100%;height:auto;max-height:460px}
+.hero-tabs{display:flex;border-top:1px solid var(--paper2)}
+.hero-tab{flex:1;padding:12px 8px;text-align:center;font-size:.78rem;font-weight:600;color:var(--ink3);cursor:pointer;transition:all .2s;border-bottom:2px solid transparent}
+.hero-tab.active{color:var(--blue);border-bottom-color:var(--blue);background:var(--blue-lt)}
+.hero-tab:hover:not(.active){background:var(--paper);color:var(--ink2)}
+.section{padding:clamp(64px,8vw,120px) clamp(16px,5vw,80px)}
+.container{max-width:var(--max);margin:0 auto}
+.section-eye{font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin-bottom:12px}
+.section-h{font-family:var(--serif);font-size:clamp(1.8rem,3.5vw,2.6rem);line-height:1.2;color:var(--ink);margin-bottom:16px}
+.section-sub{font-size:1rem;color:var(--ink2);max-width:560px;line-height:1.7}
+.features{background:white}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:24px;margin-top:56px}
+.feat-card{padding:32px;border-radius:var(--r2);background:var(--paper);border:1px solid var(--paper3);transition:transform .2s,box-shadow .2s}
+.feat-card:hover{transform:translateY(-4px);box-shadow:var(--shadow2)}
+.feat-icon{width:48px;height:48px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:20px}
+.feat-card h3{font-size:1.05rem;font-weight:600;margin-bottom:8px;color:var(--ink)}
+.feat-card p{font-size:.9rem;color:var(--ink3);line-height:1.6}
+.gallery{background:var(--ink);color:var(--paper)}
+.gallery .section-eye{color:var(--amber)}
+.gallery .section-h{color:white}
+.gallery .section-sub{color:rgba(247,244,239,.7)}
+.gallery-filters{display:flex;gap:10px;flex-wrap:wrap;margin:32px 0}
+.gf-btn{padding:8px 18px;border-radius:999px;font-size:.85rem;font-weight:500;background:rgba(255,255,255,.08);color:rgba(247,244,239,.7);border:1px solid rgba(255,255,255,.12);transition:all .2s}
+.gf-btn.active,.gf-btn:hover{background:var(--blue);color:white;border-color:var(--blue)}
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.gallery-card{background:#fff;border-radius:var(--r2);overflow:hidden;border:1px solid rgba(255,255,255,.08);transition:transform .25s,box-shadow .25s;cursor:pointer}
+.gallery-card:hover{transform:translateY(-6px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.gallery-card-vis{background:var(--paper);padding:20px;display:flex;align-items:center;justify-content:center;min-height:220px}
+.gallery-card-vis svg{width:100%;height:auto;max-height:190px}
+.gallery-card-info{padding:16px 20px;background:white;border-top:1px solid var(--paper3)}
+.gallery-card-info h4{font-size:.95rem;font-weight:600;color:var(--ink);margin-bottom:4px}
+.gallery-card-info p{font-size:.8rem;color:var(--ink3)}
+.gallery-card-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:600}
+.tag-blue{background:var(--blue-lt);color:var(--blue)}
+.tag-amber{background:var(--amber-lt);color:var(--amber)}
+.tag-green{background:var(--green-lt);color:var(--green)}
+.builder{background:var(--paper)}
+.builder-wrap{display:grid;grid-template-columns:380px 1fr;gap:32px;margin-top:48px;align-items:start}
+.builder-panel{background:white;border-radius:var(--r2);border:1px solid var(--paper3);overflow:hidden;position:sticky;top:calc(var(--nav-h) + 16px)}
+.panel-head{padding:20px 24px;background:var(--ink);color:white;display:flex;align-items:center;gap:12px}
+.panel-head h3{font-size:1rem;font-weight:600}
+.panel-head small{font-size:.78rem;color:rgba(255,255,255,.5);margin-top:2px;display:block}
+.panel-body{padding:24px;display:flex;flex-direction:column;gap:20px}
+.field-group{display:flex;flex-direction:column;gap:6px}
+.field-group label{font-size:.8rem;font-weight:600;color:var(--ink2);letter-spacing:.03em;text-transform:uppercase}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{padding:10px 14px;border-radius:var(--r);border:1.5px solid var(--paper3);font-family:var(--sans);font-size:.9rem;color:var(--ink);background:var(--paper);transition:border-color .2s;width:100%}
+.field:focus{outline:none;border-color:var(--blue)}
+select.field{appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7f93'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.toggle-group{display:flex;gap:8px;flex-wrap:wrap}
+.toggle-btn{padding:7px 14px;border-radius:var(--r);font-size:.82rem;font-weight:500;background:var(--paper);border:1.5px solid var(--paper3);color:var(--ink2);transition:all .2s}
+.toggle-btn.on{background:var(--blue-lt);border-color:var(--blue);color:var(--blue)}
+.range-wrap{display:flex;align-items:center;gap:12px}
+.range-wrap input[type=range]{flex:1;accent-color:var(--blue)}
+.range-val{min-width:36px;text-align:center;font-family:var(--mono);font-size:.85rem;font-weight:600;color:var(--blue)}
+.polygon-textarea{width:100%;height:90px;padding:10px 14px;border-radius:var(--r);border:1.5px solid var(--paper3);font-family:var(--mono);font-size:.82rem;color:var(--ink);background:var(--paper);resize:none;transition:border-color .2s}
+.polygon-textarea:focus{outline:none;border-color:var(--blue)}
+.shape-presets{display:flex;gap:8px;flex-wrap:wrap}
+.shape-preset{padding:6px 14px;border-radius:var(--r);font-size:.78rem;font-weight:600;background:var(--paper2);color:var(--ink2);border:1.5px solid var(--paper3);transition:all .15s}
+.shape-preset:hover,.shape-preset.active{background:var(--blue-lt);color:var(--blue);border-color:var(--blue)}
+.gen-btn{width:100%;padding:14px;border-radius:var(--r);background:var(--blue);color:white;font-weight:700;font-size:1rem;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s;margin-top:4px}
+.gen-btn:hover{background:var(--blue2);transform:translateY(-1px);box-shadow:0 8px 24px rgba(26,58,138,.3)}
+.gen-btn:disabled{background:var(--paper3);color:var(--ink3);transform:none;box-shadow:none;cursor:default}
+.gen-btn .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.gen-btn.loading .spinner{display:block}
+.gen-btn.loading .btn-label{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.result-panel{background:white;border-radius:var(--r2);border:1px solid var(--paper3);overflow:hidden;min-height:500px;display:flex;flex-direction:column}
+.result-head{padding:16px 24px;border-bottom:1px solid var(--paper2);display:flex;align-items:center;gap:16px}
+.result-head h3{font-size:.95rem;font-weight:600;color:var(--ink);margin-right:auto}
+.floor-tabs{display:flex;gap:2px}
+.floor-tab{padding:7px 16px;border-radius:var(--r);font-size:.8rem;font-weight:600;background:var(--paper);color:var(--ink3);transition:all .15s}
+.floor-tab.active{background:var(--blue);color:white}
+.floor-tab:hover:not(.active){background:var(--paper2);color:var(--ink2)}
+.result-body{flex:1;padding:32px;display:flex;align-items:center;justify-content:center}
+.result-body svg{width:100%;height:auto;max-height:580px}
+.result-empty{text-align:center;padding:48px}
+.result-empty .empty-icon{font-size:3rem;margin-bottom:16px;opacity:.4}
+.result-empty p{color:var(--ink3);font-size:.95rem}
+.result-footer{padding:16px 24px;border-top:1px solid var(--paper2);display:flex;align-items:center;gap:12px}
+.result-meta{font-size:.8rem;color:var(--ink3);margin-right:auto}
+.dl-btn{padding:8px 18px;border-radius:var(--r);font-size:.82rem;font-weight:600;background:var(--paper);border:1px solid var(--paper3);color:var(--ink2);display:flex;align-items:center;gap:6px;transition:all .15s}
+.dl-btn:hover{background:var(--blue-lt);color:var(--blue);border-color:var(--blue)}
+.how{background:white}
+.how-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0;margin-top:56px;position:relative}
+.how-steps::before{content:'';position:absolute;top:36px;left:10%;right:10%;height:2px;background:linear-gradient(90deg,var(--blue-lt),var(--blue),var(--blue-lt));z-index:0}
+.how-step{text-align:center;padding:0 24px;position:relative;z-index:1}
+.step-num{width:72px;height:72px;border-radius:50%;background:var(--blue);color:white;font-family:var(--serif);font-size:1.8rem;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;box-shadow:0 0 0 8px var(--paper),0 0 0 10px var(--blue-lt)}
+.how-step h3{font-size:1rem;font-weight:600;margin-bottom:8px}
+.how-step p{font-size:.875rem;color:var(--ink3);line-height:1.6}
+.code-section{background:var(--ink)}
+.code-section .section-eye{color:var(--amber)}
+.code-section .section-h{color:white}
+.code-section .section-sub{color:rgba(247,244,239,.65)}
+.code-tabs{display:flex;gap:0;border-bottom:1px solid rgba(255,255,255,.1);margin-top:40px}
+.code-tab{padding:12px 24px;font-size:.85rem;font-weight:600;color:rgba(247,244,239,.5);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.code-tab.active{color:var(--amber);border-bottom-color:var(--amber)}
+.code-tab:hover:not(.active){color:rgba(247,244,239,.8)}
+.code-block{background:rgba(255,255,255,.04);border-radius:var(--r2);border:1px solid rgba(255,255,255,.08);overflow:hidden;margin-top:4px;display:none}
+.code-block.active{display:block}
+.code-header{padding:12px 20px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:space-between;font-size:.75rem;font-family:var(--mono);color:rgba(247,244,239,.4)}
+.copy-btn{padding:5px 14px;border-radius:var(--r);background:rgba(255,255,255,.08);color:rgba(247,244,239,.6);font-size:.75rem;font-weight:600;border:1px solid rgba(255,255,255,.12);transition:all .2s}
+.copy-btn:hover{background:rgba(255,255,255,.15);color:white}
+.copy-btn.copied{background:var(--green);color:white;border-color:var(--green)}
+pre{padding:28px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.8;color:rgba(247,244,239,.85)}
+.kw{color:#79b8ff}.fn{color:#b392f0}.str{color:#9ecbff}.cm{color:#6a737d;font-style:italic}.num{color:#f8c555}
+.faq{background:white}
+.faq-list{max-width:760px;margin:48px auto 0;display:flex;flex-direction:column;gap:8px}
+.faq-item{border:1.5px solid var(--paper3);border-radius:var(--r2);overflow:hidden}
+.faq-q{padding:20px 24px;font-weight:600;font-size:.95rem;color:var(--ink);display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:background .15s;user-select:none}
+.faq-q:hover{background:var(--paper)}
+.faq-q::after{content:'+';font-size:1.4rem;color:var(--blue);line-height:1;transition:transform .2s}
+.faq-item.open .faq-q::after{transform:rotate(45deg)}
+.faq-a{max-height:0;overflow:hidden;transition:max-height .35s ease}
+.faq-item.open .faq-a{max-height:300px}
+.faq-a-inner{padding:0 24px 20px;font-size:.9rem;color:var(--ink2);line-height:1.7;border-top:1px solid var(--paper2)}
+.cta-banner{background:var(--blue);padding:clamp(48px,6vw,80px) clamp(16px,5vw,80px);text-align:center}
+.cta-banner h2{font-family:var(--serif);font-size:clamp(1.8rem,3.5vw,2.8rem);color:white;margin-bottom:16px}
+.cta-banner p{color:rgba(255,255,255,.75);font-size:1.05rem;margin-bottom:32px}
+.cta-banner .btn-white{background:white;color:var(--blue);padding:14px 32px;font-weight:700;border-radius:var(--r);display:inline-flex;gap:8px;align-items:center;transition:all .2s}
+.cta-banner .btn-white:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,0,0,.2)}
+.footer{background:var(--ink);color:rgba(247,244,239,.6);padding:clamp(40px,5vw,64px) clamp(16px,5vw,80px) 32px}
+.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:48px;max-width:var(--max);margin:0 auto;padding-bottom:40px;border-bottom:1px solid rgba(255,255,255,.08)}
+.footer-brand{font-family:var(--serif);font-size:1.4rem;color:white;margin-bottom:12px}
+.footer-desc{font-size:.85rem;line-height:1.6;max-width:280px}
+.footer-col h4{color:white;font-size:.85rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:16px}
+.footer-col a{display:block;font-size:.85rem;color:rgba(247,244,239,.5);margin-bottom:10px;transition:color .2s}
+.footer-col a:hover{color:white}
+.footer-bottom{max-width:var(--max);margin:24px auto 0;display:flex;justify-content:space-between;align-items:center;font-size:.8rem}
+.footer-badge{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.1);color:rgba(247,244,239,.5);font-size:.75rem}
+.modal-overlay{position:fixed;inset:0;z-index:1000;background:rgba(13,27,42,.75);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .25s;backdrop-filter:blur(4px)}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:white;border-radius:var(--r3);overflow:hidden;width:100%;max-width:820px;max-height:90vh;display:flex;flex-direction:column;transform:translateY(20px);transition:transform .25s;box-shadow:var(--shadow3)}
+.modal-overlay.open .modal{transform:none}
+.modal-head{padding:20px 28px;background:var(--ink);color:white;display:flex;align-items:center;justify-content:space-between}
+.modal-head h3{font-family:var(--serif);font-size:1.3rem}
+.modal-close{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.1);color:white;display:flex;align-items:center;justify-content:center;font-size:1.2rem;transition:background .2s}
+.modal-close:hover{background:rgba(255,255,255,.2)}
+.modal-body{flex:1;overflow:auto;padding:28px;display:flex;align-items:center;justify-content:center;background:var(--paper)}
+.modal-body svg{width:100%;height:auto}
+.modal-foot{padding:16px 28px;border-top:1px solid var(--paper3);display:flex;gap:12px;justify-content:flex-end}
+.fade-in{opacity:0;transform:translateY(24px);transition:opacity .6s ease,transform .6s ease}
+.fade-in.visible{opacity:1;transform:none}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.hero-visual{display:none}.builder-wrap{grid-template-columns:1fr}.builder-panel{position:static}.how-steps::before{display:none}.footer-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.nav-links{display:none}.hero-stats{flex-wrap:wrap;gap:20px}.footer-grid{grid-template-columns:1fr}.footer-bottom{flex-direction:column;gap:12px;text-align:center}}
+</style>
+</head>
+<body>
+<nav class="nav" id="nav">
+  <div class="nav-brand">
+    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="28" height="28" rx="6" fill="#1a3a8a"/><rect x="4" y="4" width="10" height="10" rx="1" fill="white" opacity=".9"/><rect x="15" y="4" width="9" height="10" rx="1" fill="white" opacity=".6"/><rect x="4" y="15" width="6" height="9" rx="1" fill="white" opacity=".6"/><rect x="11" y="15" width="13" height="9" rx="1" fill="white" opacity=".9"/></svg>
+    PlanCraft
+  </div>
+  <div class="nav-links">
+    <a href="#features">Features</a><a href="#gallery">Gallery</a><a href="#builder">Builder</a><a href="#docs">Docs</a>
+  </div>
+  <a href="#builder" class="btn nav-cta">Try Free →</a>
+</nav>
+
+<section class="hero" id="home">
+  <div class="hero-content">
+    <div class="hero-tag">Open Source · Pure Python</div>
+    <h1>Floor plans from<br/><em>any shape plot</em>,<br/>in seconds.</h1>
+    <p class="hero-sub">Describe your preferences — bedrooms, style, rooms — and PlanCraft generates architecturally correct multi-floor SVG plans for rectangles, L-shapes, T-shapes, and any arbitrary polygon.</p>
+    <div class="hero-actions">
+      <a href="#builder" class="btn btn-primary">Generate a Plan →</a>
+      <a href="https://github.com" class="btn btn-secondary"><svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38V13.7c-2.23.48-2.7-1.08-2.7-1.08-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.22.82 1.22.82.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 4.07c.68 0 1.36.09 2 .27 1.52-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.96.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>View on GitHub</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><strong>Any</strong><span>Polygon shape</span></div>
+      <div class="hero-stat"><strong>1–10</strong><span>Floors supported</span></div>
+      <div class="hero-stat"><strong>0</strong><span>Extra dependencies</span></div>
+    </div>
+  </div>
+  <div class="hero-visual fade-in">
+    <div class="hero-vis-bar"><div class="hero-vis-dot" style="background:#ff5f57"></div><div class="hero-vis-dot" style="background:#ffbd2e"></div><div class="hero-vis-dot" style="background:#28c840"></div><span class="hero-vis-title">floor_plan_ground_floor.svg</span></div>
+    <div class="hero-plan-wrap" id="heroPlanWrap"></div>
+    <div class="hero-tabs" id="heroTabs"><div class="hero-tab active" data-plan="rect">Rectangle</div><div class="hero-tab" data-plan="lshape">L-Shape</div><div class="hero-tab" data-plan="tshape">T-Shape</div><div class="hero-tab" data-plan="studio">Studio</div></div>
+  </div>
+</section>
+
+<section class="section features" id="features">
+  <div class="container">
+    <div class="section-eye">Why PlanCraft</div>
+    <h2 class="section-h">Everything you need to generate real floor plans</h2>
+    <p class="section-sub">No CAD software, no hard-coded templates. Just preferences and a polygon.</p>
+    <div class="features-grid">
+      <div class="feat-card fade-in"><div class="feat-icon" style="background:#dce6f8">🔷</div><h3>Arbitrary Plot Shapes</h3><p>Feed any polygon as (x,y) coordinates in feet. L-shapes, T-shapes, U-shapes, irregular plots — Shapely handles all geometry automatically.</p></div>
+      <div class="feat-card fade-in"><div class="feat-icon" style="background:#d8f0e5">🏢</div><h3>Multi-Floor Stacking</h3><p>Generate up to 10 floors. Ground floor gets living/kitchen/dining; upper floors distribute bedrooms and bathrooms. Staircases align vertically across every floor.</p></div>
+      <div class="feat-card fade-in"><div class="feat-icon" style="background:#fdf3dc">🎛️</div><h3>Preference-Driven Layout</h3><p>No fixed room dimensions. Room sizes emerge from area weights, style presets (compact / spacious / efficient), and adjacency preferences you define.</p></div>
+      <div class="feat-card fade-in"><div class="feat-icon" style="background:#f0ddf5">🧠</div><h3>Smart Placement Scoring</h3><p>Living rooms face the front. Bathrooms avoid exterior walls. Bedrooms get natural light. A cost-matrix algorithm assigns every room to its optimal slice.</p></div>
+      <div class="feat-card fade-in"><div class="feat-icon" style="background:#ffe4e4">🚪</div><h3>Architectural Symbols</h3><p>Door arcs, window hatches, staircase step patterns with directional arrows, dimension lines, compass rose — all generated as crisp, scalable SVG.</p></div>
+      <div class="feat-card fade-in"><div class="feat-icon" style="background:#e4f4ff">📦</div><h3>Zero Hard Constraints</h3><p>Bathrooms, kitchen, dining — all optional. Pass <code>has_kitchen=False</code> or adjust area_weights. Every room count and combination is valid.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section gallery" id="gallery">
+  <div class="container">
+    <div class="section-eye">Generated Plans</div>
+    <h2 class="section-h">See what PlanCraft produces</h2>
+    <p class="section-sub">Every plan below was generated automatically from a polygon + preferences. Click any card to view full size.</p>
+    <div class="gallery-filters">
+      <button class="gf-btn active" data-filter="all">All Plans</button>
+      <button class="gf-btn" data-filter="1floor">Single Floor</button>
+      <button class="gf-btn" data-filter="multi">Multi-Floor</button>
+      <button class="gf-btn" data-filter="polygon">Custom Polygon</button>
+    </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+  </div>
+</section>
+
+<section class="section builder" id="builder">
+  <div class="container">
+    <div class="section-eye">Live Demo</div>
+    <h2 class="section-h">Build your floor plan</h2>
+    <p class="section-sub">Configure the parameters and generate a plan instantly in your browser.</p>
+    <div class="builder-wrap">
+      <div class="builder-panel">
+        <div class="panel-head"><div><h3>Plan Parameters</h3><small>All dimensions in feet</small></div></div>
+        <div class="panel-body">
+          <div class="field-group"><label>Plot Shape</label>
+            <div class="shape-presets"><button class="shape-preset active" data-shape="rect">Rectangle</button><button class="shape-preset" data-shape="lshape">L-Shape</button><button class="shape-preset" data-shape="tshape">T-Shape</button><button class="shape-preset" data-shape="custom">Custom</button></div>
+          </div>
+          <div id="rectInputs">
+            <div class="field-group"><label>Width × Height (feet)</label>
+              <div class="field-row"><input class="field" type="number" id="fw" value="28" min="10" max="100"/><input class="field" type="number" id="fh" value="32" min="10" max="100"/></div>
+            </div>
+          </div>
+          <div id="polyInput" style="display:none">
+            <div class="field-group"><label>Polygon Vertices (one x,y per line)</label>
+              <textarea class="polygon-textarea" id="polyVerts">0,0
+35,0
+35,20
+18,20
+18,40
+0,40</textarea>
+            </div>
+          </div>
+          <div class="field-group"><label>Floors</label><div class="range-wrap"><input type="range" id="floors" min="1" max="4" value="1"/><span class="range-val" id="floorsVal">1</span></div></div>
+          <div class="field-group"><label>Bedrooms</label><div class="range-wrap"><input type="range" id="bedrooms" min="1" max="6" value="2"/><span class="range-val" id="bedroomsVal">2</span></div></div>
+          <div class="field-group"><label>Bathrooms</label><div class="range-wrap"><input type="range" id="bathrooms" min="1" max="5" value="1"/><span class="range-val" id="bathroomsVal">1</span></div></div>
+          <div class="field-group"><label>Style</label><select class="field" id="style"><option value="spacious">Spacious</option><option value="compact">Compact</option><option value="efficient">Efficient</option></select></div>
+          <div class="field-group"><label>Optional Rooms</label>
+            <div class="toggle-group"><button class="toggle-btn on" data-room="kitchen">Kitchen</button><button class="toggle-btn on" data-room="dining">Dining</button><button class="toggle-btn on" data-room="living">Living</button><button class="toggle-btn" data-room="study">Study</button><button class="toggle-btn" data-room="garage">Garage</button></div>
+          </div>
+          <div class="field-group"><label>Layout Seed</label>
+            <div class="field-row"><input class="field" type="number" id="seed" value="42" min="1" max="9999"/><button class="btn btn-secondary" id="randomSeed" style="font-size:.8rem;white-space:nowrap">🎲 Random</button></div>
+          </div>
+          <button class="gen-btn" id="genBtn"><span class="btn-label">✦ Generate Floor Plan</span><div class="spinner"></div></button>
+        </div>
+      </div>
+      <div class="result-panel" id="resultPanel">
+        <div class="result-head"><h3 id="resultTitle">Your Floor Plan</h3><div class="floor-tabs" id="floorTabs"></div></div>
+        <div class="result-body" id="resultBody"><div class="result-empty"><div class="empty-icon">📐</div><p>Configure your plan on the left<br/>then click <strong>Generate Floor Plan</strong></p></div></div>
+        <div class="result-footer"><span class="result-meta" id="resultMeta"></span><button class="dl-btn" id="dlSvgBtn" style="display:none">↓ Download SVG</button><button class="dl-btn" id="viewFullBtn" style="display:none">⛶ Full Size</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section how" id="how">
+  <div class="container">
+    <div class="section-eye">Under the Hood</div>
+    <h2 class="section-h">How the layout engine works</h2>
+    <p class="section-sub">Four stages transform a polygon and preferences into a complete architectural drawing.</p>
+    <div class="how-steps">
+      <div class="how-step fade-in"><div class="step-num">1</div><h3>Polygon Ingestion</h3><p>Any (x,y) vertex list becomes a Shapely Polygon. The engine validates, repairs, and bounds it — rectangles, L, T, and irregular plots all accepted.</p></div>
+      <div class="how-step fade-in"><div class="step-num">2</div><h3>Programme Building</h3><p>From your preferences, a per-floor room list is created: ground floor gets public spaces, upper floors distribute bedrooms and bathrooms.</p></div>
+      <div class="how-step fade-in"><div class="step-num">3</div><h3>Weighted Slicing</h3><p>The polygon is recursively sliced into strips proportional to room area weights. Axis (horizontal / vertical) is chosen based on plot orientation.</p></div>
+      <div class="how-step fade-in"><div class="step-num">4</div><h3>Role Assignment</h3><p>A cost matrix scores every (slice, role) pair using front/private/window preferences. Greedy assignment picks optimal placement, then SVG is rendered.</p></div>
+    </div>
+  </div>
+</section>
+<section class="section code-section" id="docs">
+  <div class="container">
+    <div class="section-eye">Developer Docs</div>
+    <h2 class="section-h">From polygon to SVG in four lines</h2>
+    <p class="section-sub">Install with pip, then use the high-level API or fine-grained Preferences object.</p>
+    <div class="code-tabs">
+      <div class="code-tab active" data-tab="quick">Quick Start</div>
+      <div class="code-tab" data-tab="polygon">Custom Polygon</div>
+      <div class="code-tab" data-tab="prefs">Full Preferences</div>
+      <div class="code-tab" data-tab="cli">CLI</div>
+    </div>
+    <div class="code-block active" data-panel="quick">
+      <div class="code-header"><span>python · floorplan.py</span><button class="copy-btn" data-copy="quick">Copy</button></div>
+<pre><span class="cm"># Install: pip install shapely numpy</span>
+<span class="kw">from</span> floorplan <span class="kw">import</span> generate, save_all
+
+<span class="cm"># Rectangle plot — auto-layout</span>
+svgs = <span class="fn">generate</span>(
+    width=<span class="num">25.5</span>, height=<span class="num">30</span>,
+    floors=<span class="num">1</span>, bedrooms=<span class="num">2</span>, bathrooms=<span class="num">1</span>,
+    style=<span class="str">'spacious'</span>,
+)
+<span class="fn">save_all</span>(svgs, prefix=<span class="str">'my_plan'</span>)
+<span class="cm"># → my_plan_ground_floor.svg</span></pre>
+    </div>
+    <div class="code-block" data-panel="polygon">
+      <div class="code-header"><span>python · custom polygon</span><button class="copy-btn" data-copy="polygon">Copy</button></div>
+<pre><span class="kw">from</span> floorplan <span class="kw">import</span> generate, save_all
+
+<span class="cm"># L-shaped plot (x,y coordinates in feet)</span>
+L_shape = [
+    (<span class="num">0</span>,<span class="num">0</span>), (<span class="num">35</span>,<span class="num">0</span>), (<span class="num">35</span>,<span class="num">20</span>),
+    (<span class="num">18</span>,<span class="num">20</span>), (<span class="num">18</span>,<span class="num">40</span>), (<span class="num">0</span>,<span class="num">40</span>)
+]
+svgs = <span class="fn">generate</span>(
+    polygon=L_shape,
+    floors=<span class="num">2</span>, bedrooms=<span class="num">4</span>, bathrooms=<span class="num">3</span>,
+    has_study=<span class="kw">True</span>, style=<span class="str">'spacious'</span>,
+    title=<span class="str">'4-BHK L-Shape Bungalow'</span>,
+)
+<span class="fn">save_all</span>(svgs, prefix=<span class="str">'l_shape'</span>)
+<span class="cm"># → l_shape_ground_floor.svg
+# → l_shape_first_floor.svg</span></pre>
+    </div>
+    <div class="code-block" data-panel="prefs">
+      <div class="code-header"><span>python · Preferences object</span><button class="copy-btn" data-copy="prefs">Copy</button></div>
+<pre><span class="kw">from</span> floorplan <span class="kw">import</span> generate, Preferences, save_all
+
+prefs = <span class="fn">Preferences</span>(
+    bedrooms=<span class="num">3</span>, bathrooms=<span class="num">2</span>, floors=<span class="num">2</span>,
+    has_kitchen=<span class="kw">True</span>, has_study=<span class="kw">True</span>,
+    front_rooms=[<span class="str">'living'</span>, <span class="str">'dining'</span>],
+    private_rooms=[<span class="str">'bedroom'</span>, <span class="str">'bathroom'</span>],
+    area_weights={
+        <span class="str">'living'</span>:   <span class="num">2.5</span>,
+        <span class="str">'bedroom'</span>:  <span class="num">1.6</span>,
+        <span class="str">'kitchen'</span>:  <span class="num">1.1</span>,
+        <span class="str">'bathroom'</span>: <span class="num">0.55</span>,
+        <span class="str">'stair'</span>:    <span class="num">0.5</span>,
+    },
+    seed=<span class="num">99</span>,
+)
+svgs = <span class="fn">generate</span>(width=<span class="num">28</span>, height=<span class="num">32</span>, prefs=prefs)
+<span class="fn">save_all</span>(svgs, prefix=<span class="str">'custom'</span>)</pre>
+    </div>
+    <div class="code-block" data-panel="cli">
+      <div class="code-header"><span>bash · generate.py CLI</span><button class="copy-btn" data-copy="cli">Copy</button></div>
+<pre><span class="cm"># Rectangle, 1 floor, 2-BHK</span>
+python generate.py --width <span class="num">25.5</span> --height <span class="num">30</span>
+
+<span class="cm"># 3-BHK duplex, spacious style</span>
+python generate.py --width <span class="num">30</span> --height <span class="num">35</span> --floors <span class="num">2</span> --bedrooms <span class="num">3</span> --style spacious
+
+<span class="cm"># L-shaped plot, 2 floors</span>
+python generate.py --polygon <span class="str">"0,0 35,0 35,20 18,20 18,40 0,40"</span> --floors <span class="num">2</span> --bedrooms <span class="num">4</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section faq">
+  <div class="container">
+    <div class="section-eye" style="text-align:center">FAQ</div>
+    <h2 class="section-h" style="text-align:center">Common questions</h2>
+    <div class="faq-list" id="faqList">
+      <div class="faq-item"><div class="faq-q">What polygon formats does PlanCraft accept?</div><div class="faq-a"><div class="faq-a-inner">Any list of (x, y) vertices in feet. Via the CLI, pass them as a space-separated string like "0,0 30,0 30,20 0,20". The polygon must be simple (no self-intersections) but can be concave — L, T, U, or any custom shape is valid. Shapely repairs minor numerical issues automatically.</div></div></div>
+      <div class="faq-item"><div class="faq-q">How does the engine decide where to place bathrooms and kitchens?</div><div class="faq-a"><div class="faq-a-inner">A cost-matrix scoring system. Each (slice, role) pair is scored on front/back position, exterior-wall exposure, and your front_rooms / private_rooms preferences. Greedy assignment picks the minimum-cost mapping. Change seed= to explore different valid layouts.</div></div></div>
+      <div class="faq-item"><div class="faq-q">Can I control exact room dimensions?</div><div class="faq-a"><div class="faq-a-inner">Not directly — PlanCraft is preference-driven, not constraint-driven. You control relative area via area_weights (e.g. 'living': 2.5 gives 2.5× baseline area). For precise control, pass a fully custom rooms list to the lower-level API.</div></div></div>
+      <div class="faq-item"><div class="faq-q">What does the output SVG look like — can I edit it?</div><div class="faq-a"><div class="faq-a-inner">Clean, semantic SVG with separate layers for fills, walls, doors, windows, and text. Opens directly in Inkscape, Illustrator, or any browser. Printing to PDF via the browser preserves vector quality at any scale.</div></div></div>
+      <div class="faq-item"><div class="faq-q">How do stairs work across multiple floors?</div><div class="faq-a"><div class="faq-a-inner">The ground floor gets a staircase room as part of its programme. The engine records its polygon, then forces every upper floor to place a staircase at identical coordinates — so they stack perfectly with a step-hatch pattern and directional arrow.</div></div></div>
+      <div class="faq-item"><div class="faq-q">Is this suitable for actual construction?</div><div class="faq-a"><div class="faq-a-inner">PlanCraft generates schematic layouts — excellent for concept sketches, client presentations, and space planning. For construction or permits, use these as a starting point refined by a licensed architect.</div></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="cta-banner">
+  <h2>Ready to generate your first floor plan?</h2>
+  <p>Open source, zero sign-up. Run it locally in seconds.</p>
+  <a href="#builder" class="btn-white">Launch Builder →</a>
+</div>
+
+<footer class="footer">
+  <div class="footer-grid">
+    <div><div class="footer-brand">PlanCraft</div><p class="footer-desc">Preference-driven architectural floor plan generation for any polygon plot. MIT licensed, pure Python.</p></div>
+    <div class="footer-col"><h4>Product</h4><a href="#features">Features</a><a href="#gallery">Gallery</a><a href="#builder">Builder</a></div>
+    <div class="footer-col"><h4>Docs</h4><a href="#docs">Quick Start</a><a href="#docs">API Reference</a><a href="#docs">CLI Guide</a><a href="#">Changelog</a></div>
+    <div class="footer-col"><h4>Links</h4><a href="#">GitHub</a><a href="#">PyPI</a><a href="#">Issues</a><a href="#">Discord</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 PlanCraft · MIT License</span>
+    <div class="footer-badge"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6.5" stroke="currentColor"/><path d="M4 7l2 2 4-4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>Built with Python + Shapely</div>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modalTitle">Floor Plan</h3><button class="modal-close" id="modalClose">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot"><button class="dl-btn" id="modalDl">↓ Download SVG</button><button class="dl-btn" id="modalClose2" style="background:var(--blue);color:white;border-color:var(--blue)">Close</button></div>
+  </div>
+</div>
+
+<script src="plan_data.js"></script>
+<script>
+const PLANS = [
+  { key:'rect_2bhk_f0', title:'2-BHK Single Storey', subtitle:'25\'6" × 30\' · Ground Floor', tags:['2 BHK','1 Floor','Rectangle'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'1floor' },
+  { key:'duplex_3bhk_f0', title:'3-BHK Duplex', subtitle:'32\' × 38\' · Ground Floor', tags:['3 BHK','2 Floors','Rectangle'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'multi' },
+  { key:'duplex_3bhk_f1', title:'3-BHK Duplex', subtitle:'32\' × 38\' · First Floor', tags:['3 BHK','2 Floors','Rectangle'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'multi' },
+  { key:'l_shape_f0', title:'4-BHK L-Shape', subtitle:'35\' × 40\' · Ground Floor', tags:['4 BHK','2 Floors','L-Shape'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'polygon' },
+  { key:'l_shape_f1', title:'4-BHK L-Shape', subtitle:'35\' × 40\' · First Floor', tags:['4 BHK','2 Floors','L-Shape'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'polygon' },
+  { key:'t_shape_f0', title:'5-BHK T-Shape Triplex', subtitle:'Custom Plot · Ground Floor', tags:['5 BHK','3 Floors','T-Shape'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'polygon' },
+  { key:'t_shape_f1', title:'5-BHK T-Shape Triplex', subtitle:'Custom Plot · First Floor', tags:['5 BHK','3 Floors','T-Shape'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'polygon' },
+  { key:'t_shape_f2', title:'5-BHK T-Shape Triplex', subtitle:'Custom Plot · Second Floor', tags:['5 BHK','3 Floors','T-Shape'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'polygon' },
+  { key:'studio_f0', title:'Studio Apartment', subtitle:'18\' × 22\' · Ground Floor', tags:['1 BHK','1 Floor','Compact'], tagStyles:['tag-blue','tag-green','tag-amber'], filter:'1floor' },
+];
+const HERO_MAP = { rect:'rect_2bhk_f0', lshape:'l_shape_f0', tshape:'t_shape_f0', studio:'studio_f0' };
+const SHAPES = {
+  rect: null,
+  lshape: '0,0\n35,0\n35,20\n18,20\n18,40\n0,40',
+  tshape: '5,0\n28,0\n28,16\n33,16\n33,38\n0,38\n0,16\n5,16',
+  custom: '0,0\n25,0\n25,12\n12,12\n12,30\n0,30',
+};
+
+function setHeroPlan(key){
+  const wrap = document.getElementById('heroPlanWrap');
+  const svg = PLAN_SVGS[HERO_MAP[key]];
+  if(!svg) return;
+  wrap.style.opacity='0';
+  setTimeout(()=>{ wrap.innerHTML=svg; wrap.style.opacity='1'; },180);
+}
+setHeroPlan('rect');
+document.querySelectorAll('.hero-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.hero-tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    setHeroPlan(tab.dataset.plan);
+  });
+});
+
+window.addEventListener('scroll',()=>{
+  document.getElementById('nav').classList.toggle('scrolled', window.scrollY>20);
+});
+
+function buildGallery(filter){
+  const grid = document.getElementById('galleryGrid');
+  grid.innerHTML='';
+  const filtered = filter==='all' ? PLANS : PLANS.filter(p=>p.filter===filter);
+  filtered.forEach(plan=>{
+    const svg = PLAN_SVGS[plan.key] || '';
+    const card = document.createElement('div');
+    card.className='gallery-card';
+    card.innerHTML = `<div class="gallery-card-vis">${svg}</div>
+      <div class="gallery-card-info"><h4>${plan.title}</h4><p>${plan.subtitle}</p>
+      <div class="gallery-card-tags">${plan.tags.map((t,i)=>`<span class="tag ${plan.tagStyles[i]}">${t}</span>`).join('')}</div></div>`;
+    card.addEventListener('click',()=>openModal(plan));
+    grid.appendChild(card);
+  });
+}
+buildGallery('all');
+document.querySelectorAll('.gf-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.gf-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    buildGallery(btn.dataset.filter);
+  });
+});
+
+['floors','bedrooms','bathrooms'].forEach(id=>{
+  const el=document.getElementById(id), val=document.getElementById(id+'Val');
+  el.addEventListener('input',()=>val.textContent=el.value);
+});
+document.querySelectorAll('.toggle-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>btn.classList.toggle('on'));
+});
+
+let currentShape='rect';
+document.querySelectorAll('.shape-preset').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.shape-preset').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentShape = btn.dataset.shape;
+    const isRect = currentShape==='rect';
+    document.getElementById('rectInputs').style.display = isRect ? '' : 'none';
+    document.getElementById('polyInput').style.display = isRect ? 'none' : '';
+    if(!isRect && SHAPES[currentShape]) document.getElementById('polyVerts').value = SHAPES[currentShape];
+  });
+});
+
+document.getElementById('randomSeed').addEventListener('click',()=>{
+  document.getElementById('seed').value = Math.floor(Math.random()*900)+10;
+});
+
+let generatedFloors = {};
+let activeFloor = 0;
+
+async function generatePlan(){
+  const btn = document.getElementById('genBtn');
+  btn.classList.add('loading'); btn.disabled = true;
+
+  const floors = +document.getElementById('floors').value;
+  const bedrooms = +document.getElementById('bedrooms').value;
+  const bathrooms = +document.getElementById('bathrooms').value;
+  const style = document.getElementById('style').value;
+  const toggles = {};
+  document.querySelectorAll('.toggle-btn').forEach(b=>{ toggles[b.dataset.room]=b.classList.contains('on'); });
+
+  const payload = { floors, bedrooms, bathrooms, style, toggles, shape: currentShape };
+  if(currentShape === 'rect'){
+    payload.width = +document.getElementById('fw').value;
+    payload.height = +document.getElementById('fh').value;
+  } else {
+    const raw = document.getElementById('polyVerts').value.trim();
+    const pts = raw.split(/[\n;]+/).map(l=>l.trim()).filter(Boolean);
+    payload.polygon = pts.join(' -> ');
+  }
+
+  const statusEl = document.getElementById('resultMeta');
+
+  try{
+    const resp = await fetch('/api/generate-plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if(!resp.ok){
+      const errBody = await resp.json().catch(()=>({}));
+      throw new Error(errBody.message || `Server returned ${resp.status}`);
+    }
+
+    const parsed = await resp.json();
+    generatedFloors = {};
+    (parsed.floors||[]).forEach(f=>{ generatedFloors[f.floor]=f; });
+    if(Object.keys(generatedFloors).length===0) throw new Error('Empty response from server');
+    renderResult(parsed.title || 'Generated Floor Plan', Object.keys(generatedFloors).length);
+  } catch(err){
+    console.warn('Generation failed, falling back to example plan:', err.message);
+    showFallback(floors, bedrooms, style);
+    if(statusEl) statusEl.textContent = `Showing a sample plan — live generation unavailable (${err.message})`;
+  } finally {
+    btn.classList.remove('loading'); btn.disabled=false;
+  }
+}
+
+function showFallback(floors, bedrooms, style){
+  generatedFloors = {};
+  const isPolygon = currentShape !== 'rect';
+  if(isPolygon && currentShape==='lshape'){
+    generatedFloors[0]={floor:0,label:'Ground Floor',svg:PLAN_SVGS['l_shape_f0']};
+    if(floors>1) generatedFloors[1]={floor:1,label:'First Floor',svg:PLAN_SVGS['l_shape_f1']};
+  } else if(isPolygon && currentShape==='tshape'){
+    generatedFloors[0]={floor:0,label:'Ground Floor',svg:PLAN_SVGS['t_shape_f0']};
+    if(floors>1) generatedFloors[1]={floor:1,label:'First Floor',svg:PLAN_SVGS['t_shape_f1']};
+    if(floors>2) generatedFloors[2]={floor:2,label:'Second Floor',svg:PLAN_SVGS['t_shape_f2']};
+  } else if(bedrooms<=1){
+    generatedFloors[0]={floor:0,label:'Ground Floor',svg:PLAN_SVGS['studio_f0']};
+  } else if(floors>=2 || bedrooms>=3){
+    generatedFloors[0]={floor:0,label:'Ground Floor',svg:PLAN_SVGS['duplex_3bhk_f0']};
+    if(floors>1) generatedFloors[1]={floor:1,label:'First Floor',svg:PLAN_SVGS['duplex_3bhk_f1']};
+  } else {
+    generatedFloors[0]={floor:0,label:'Ground Floor',svg:PLAN_SVGS['rect_2bhk_f0']};
+  }
+  renderResult(`${bedrooms}-BHK ${style.charAt(0).toUpperCase()+style.slice(1)} (sample)`, Object.keys(generatedFloors).length);
+}
+
+function renderResult(title, floorCount){
+  document.getElementById('resultTitle').textContent = title;
+  activeFloor = 0;
+  const tabsEl = document.getElementById('floorTabs');
+  tabsEl.innerHTML='';
+  Object.values(generatedFloors).forEach(f=>{
+    const tab = document.createElement('button');
+    tab.className='floor-tab'+(f.floor===0?' active':'');
+    tab.textContent = f.label || `Floor ${f.floor}`;
+    tab.addEventListener('click',()=>{
+      document.querySelectorAll('.floor-tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active'); activeFloor=f.floor; showFloor(f.floor);
+    });
+    tabsEl.appendChild(tab);
+  });
+  showFloor(0);
+  document.getElementById('dlSvgBtn').style.display='';
+  document.getElementById('viewFullBtn').style.display='';
+  document.getElementById('resultMeta').textContent = `${floorCount} floor${floorCount>1?'s':''} · SVG vector`;
+}
+
+function showFloor(floorNum){
+  const body = document.getElementById('resultBody');
+  const floorData = generatedFloors[floorNum];
+  if(!floorData) return;
+  body.innerHTML = floorData.svg || '<p style="color:#6b7f93">No SVG data</p>';
+}
+
+document.getElementById('genBtn').addEventListener('click', generatePlan);
+
+document.getElementById('dlSvgBtn').addEventListener('click',()=>{
+  const f = generatedFloors[activeFloor]; if(!f) return;
+  const blob = new Blob([f.svg],{type:'image/svg+xml'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download = `floor_plan_floor_${activeFloor}.svg`; a.click();
+});
+document.getElementById('viewFullBtn').addEventListener('click',()=>{
+  const f = generatedFloors[activeFloor]; if(!f) return;
+  openModalSvg(f.svg, f.label || 'Floor Plan');
+});
+
+let modalCurrentSvg='';
+function openModal(plan){ openModalSvg(PLAN_SVGS[plan.key], plan.title+' · '+plan.subtitle); }
+function openModalSvg(svg, title){
+  modalCurrentSvg = svg;
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = svg;
+  document.getElementById('modalOverlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.body.style.overflow='';
+}
+document.getElementById('modalClose').addEventListener('click', closeModal);
+document.getElementById('modalClose2').addEventListener('click', closeModal);
+document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target===document.getElementById('modalOverlay')) closeModal(); });
+document.getElementById('modalDl').addEventListener('click',()=>{
+  const blob = new Blob([modalCurrentSvg],{type:'image/svg+xml'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='floor_plan.svg'; a.click();
+});
+
+document.querySelectorAll('.code-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.code-tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.code-block').forEach(b=>b.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelector(`.code-block[data-panel="${tab.dataset.tab}"]`).classList.add('active');
+  });
+});
+
+const CODE_TEXTS = {
+  quick: "from floorplan import generate, save_all\n\nsvgs = generate(\n    width=25.5, height=30,\n    floors=1, bedrooms=2, bathrooms=1,\n    style='spacious',\n)\nsave_all(svgs, prefix='my_plan')",
+  polygon: "from floorplan import generate, save_all\n\nL_shape = [\n    (0,0),(35,0),(35,20),\n    (18,20),(18,40),(0,40)\n]\nsvgs = generate(\n    polygon=L_shape,\n    floors=2, bedrooms=4, bathrooms=3,\n    has_study=True, style='spacious',\n)\nsave_all(svgs, prefix='l_shape')",
+  prefs: "from floorplan import generate, Preferences, save_all\n\nprefs = Preferences(\n    bedrooms=3, bathrooms=2, floors=2,\n    front_rooms=['living','dining'],\n    private_rooms=['bedroom','bathroom'],\n    area_weights={'living':2.5,'bedroom':1.6,'kitchen':1.1},\n    seed=99,\n)\nsvgs = generate(width=28, height=32, prefs=prefs)\nsave_all(svgs, prefix='custom')",
+  cli: "python generate.py --width 25.5 --height 30\npython generate.py --width 30 --height 35 --floors 2 --bedrooms 3 --style spacious\npython generate.py --polygon \"0,0 35,0 35,20 18,20 18,40 0,40\" --floors 2 --bedrooms 4",
+};
+document.querySelectorAll('.copy-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    navigator.clipboard.writeText(CODE_TEXTS[btn.dataset.copy]||'').then(()=>{
+      btn.textContent='Copied!'; btn.classList.add('copied');
+      setTimeout(()=>{ btn.textContent='Copy'; btn.classList.remove('copied'); },2000);
+    });
+  });
+});
+
+document.querySelectorAll('.faq-item').forEach(item=>{
+  item.querySelector('.faq-q').addEventListener('click',()=>{
+    const wasOpen = item.classList.contains('open');
+    document.querySelectorAll('.faq-item').forEach(i=>i.classList.remove('open'));
+    if(!wasOpen) item.classList.add('open');
+  });
+});
+
+const io = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('visible'); io.unobserve(e.target);} });
+},{threshold:.12});
+document.querySelectorAll('.fade-in').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
